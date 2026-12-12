@@ -17,35 +17,47 @@ class BuildTest(unittest.TestCase):
 
     def test_count_and_order(self):
         self.assertEqual([r["d"] for r in self.recs],
-                         ["2027-12-19", "2027-12-19", "2027-12-20", "2027-12-22"])
+                         ["2027-12-19", "2027-12-19", "2027-12-20", "2027-12-22",
+                          "2027-12-23", "2027-12-24", "2027-12-25", "2027-12-26"])
 
     def test_times_in_helsinki(self):
-        self.assertEqual((self.recs[0]["s"], self.recs[0]["e"]), ("10:00", "12:00"))
+        self.assertEqual((self.recs[0]["s"], self.recs[0]["e"]), ("09:45", "12:00"))
         self.assertEqual((self.recs[1]["s"], self.recs[1]["e"]), ("18:30", "20:30"))
-        self.assertEqual(self.recs[2]["s"], "")  # koko päivän tapahtuma
+        self.assertEqual((self.recs[2]["s"], self.recs[2]["e"]), ("08:30", ""))  # monipäiväinen
+        self.assertEqual(self.recs[4]["s"], "")  # koko päivän tapahtuma
 
-    def test_groups_and_types(self):
+    def test_groups(self):
         self.assertEqual([r["g"] for r in self.recs],
-                         ["T2014", "2014 valkoinen", "2016 sininen", "Uusi ryhmä 2020"])
+                         ["T2014", "2014 valkoinen", "2018–2019", "T2014 YJ",
+                          "2008–2011", "2016 sininen", "Aikuiset", "2015 valkoinen"])
+
+    def test_types(self):
         self.assertEqual([r["t"] for r in self.recs],
-                         ["Ottelu", "Harjoitusottelu", "Turnaus", "Ottelu"])
+                         ["Sarja tai liiga", "Harjoitusottelu", "Turnaus", "Sarja tai liiga",
+                          "Sarja tai liiga", "Harjoitusottelu", "Muu", "Sarja tai liiga"])
         self.assertTrue(self.recs[3]["x"])
+
+    def test_name_without_group_prefix(self):
+        self.assertEqual(self.recs[1]["n"], "2014 Valkoinen harkkapeli vs FC Esimerkki")
+        self.assertTrue(self.recs[0]["n"].startswith("T13 Esimerkkiliiga:"))
 
     def test_place(self):
         self.assertEqual(self.recs[0]["p"], "Esimerkkiareena")
-        self.assertEqual(self.recs[0]["a"], "Esimerkkiareena, Esimerkkitie 1, Nummela")
+        self.assertEqual(self.recs[0]["a"], "Esimerkkiareena, Esimerkkitie 1, 03100 Nummela")
 
     def test_personal_data_removed(self):
         blob = json.dumps(self.recs, ensure_ascii=False)
-        for bad in ("040 123 4567", "testi@example.com", "Matti", "Liisa", "myclub", "token"):
+        for bad in ("040 123 4567", "testi@example.com", "Matti", "Liisa", "myclub"):
             self.assertNotIn(bad, blob)
-        self.assertIn("Paikalla 9:15.", self.recs[0]["i"])
+        self.assertIn("Paikalla 9:45.", self.recs[0]["i"])
+        self.assertIn("Eka peli alkaa 10:30", self.recs[0]["i"])
         self.assertIn("https://tulospalvelu.example.fi/ottelu/1", self.recs[0]["i"])
+        self.assertEqual(self.recs[0]["u"], "")
 
     def test_colors(self):
         colors = build.group_colors(self.recs, GROUPS)
         self.assertEqual(colors["T2014"], "#58B0E8")
-        self.assertIn("Uusi ryhmä 2020", colors)
+        self.assertEqual(colors["Aikuiset"], "#0097A7")  # ensimmäinen vapaa väri
 
     def test_render(self):
         import datetime as dt

@@ -27,6 +27,7 @@ TZ = ZoneInfo("Europe/Helsinki")
 FALLBACK_COLORS = [
     "#E4572E", "#2E9E5B", "#F2A900", "#8E44AD", "#D81B60", "#00897B",
     "#6D4C41", "#7CB342", "#5C6BC0", "#FF7043", "#546E7A", "#C0CA33",
+    "#0097A7", "#AD1457", "#827717", "#283593", "#BF360C", "#4E342E",
 ]
 
 # ---------------------------------------------------------------- ICS-luku
@@ -116,47 +117,72 @@ def safe_url(value):
 # ------------------------------------------------------- ryhmä ja tyyppi
 
 TYPE_RULES = [
-    ("Turnaus", r"turnau|cup\b|tournament"),
-    ("Sarjaottelu", r"sarja|liiga|league"),
-    ("Harjoitusottelu", r"harjoitusottelu|harjoituspeli|harkkapeli|harkka"),
+    ("Turnaus", r"turnau|\bcup\b|minarit|tournament"),
+    ("Harjoitusottelu", r"harjoitusottelu|harjoituspeli|harkkapeli|harkka|practice"),
+    ("Sarja tai liiga", r"sarja|liiga|liga\b|league"),
     ("Ottelu", r"ottelu|peli\b|match|game|\bvs\.?\b|\s-\s"),
     ("Harjoitus", r"harjoitu|treeni|training"),
 ]
 
 
-def detect_type(ev):
-    cats = ev.get("CATEGORIES", ("", {}))[0]
-    for name, pattern in TYPE_RULES:
-        if re.search(pattern, unescape(cats), re.I):
-            return name
-    text = unescape(ev.get("SUMMARY", ("", {}))[0])
+def detect_type(text):
     for name, pattern in TYPE_RULES:
         if re.search(pattern, text, re.I):
             return name
     return "Muu"
 
 
-def detect_group(ev, groups):
-    summary = unescape(ev.get("SUMMARY", ("", {}))[0])
-    desc = unescape(ev.get("DESCRIPTION", ("", {}))[0])
-    cats = unescape(ev.get("CATEGORIES", ("", {}))[0])
-    explicit = ""
+def norm(text):
+    """Vertailumuoto: pienet kirjaimet, ajatusviiva = tavuviiva, ei välejä viivan ympärillä."""
+    text = text.lower().replace("\u2013", "-").replace("\u2014", "-")
+    return re.sub(r"\s+", " ", re.sub(r"\s*-\s*", "-", text)).strip()
+
+
+def split_summary(summary):
+    """myClubin otsikko on muotoa "<myClub-ryhmä>: <tapahtuman nimi>"."""
+    if ":" in summary:
+        prefix, rest = summary.split(":", 1)
+        return prefix.strip(), rest.strip()
+    return "", summary.strip()
+
+
+def contains(haystack, key):
+    return re.search(r"(?<![\w])" + re.escape(norm(key)) + r"(?![\w])", norm(haystack)) is not None
+
+
+def detect_group(prefix, name, desc, groups):
+    """Valitsee ryhmän ryhmat.json-säännöillä.
+
+    1. Kuvauksen rivi "Ryhmä: ..." ratkaisee, jos sellainen on.
+    2. Muuten ehdokkaat ovat ryhmät, joiden "myclub"-listassa on otsikon
+       etuliite. Niistä valitaan se, jonka tunniste löytyy tapahtuman nimen
+       ensimmäisestä osasta (pisin tunniste ensin). Jos mikään ei osu, valitaan
+       ehdokas, jolla ei ole tunnisteita (myClub-ryhmän oletus).
+    3. Jos etuliitettä ei tunneta, kokeillaan kaikkien ryhmien tunnisteita,
+       ja viimeisenä näytetään myClub-ryhmän nimi sellaisenaan.
+    """
     m = re.search(r"^\s*(ryhmä|ryhmät|joukkue|group)\s*:\s*(.+)$", desc, re.I | re.M)
     if m:
         explicit = m.group(2).strip()
-    # Tunnetut ryhmät: pisin tunniste ensin, jotta "2014 valkoinen" voittaa "2014".
-    keys = sorted(((k, g["nimi"]) for g in groups for k in [g["nimi"], *g.get("tunnisteet", [])]),
-                  key=lambda kv: -len(kv[0]))
-    def known(haystack):
-        for key, name in keys:
-            if re.search(r"(?<![\w])" + re.escape(key) + r"(?![\w])", haystack, re.I):
-                return name
-        return None
+        for g in groups:
+            if any(norm(k) == norm(explicit) for k in [g["nimi"], *g.get("tunnisteet", [])]):
+                return g["nimi"]
+        return explicit
 
-    # Tapahtuman oma "Ryhmä:"-rivi ratkaisee aina, vaikka ryhmä olisi uusi.
-    if explicit:
-        return known(explicit) or explicit
-    return known(cats) or known(summary) or "Muu"
+    head = name.split(":", 1)[0]  # "T13(BK-46)" ennen sarjan nimeä, ei vastustajia
+    candidates = [g for g in groups if any(norm(m) == norm(prefix) for m in g.get("myclub", []))] \
+        if prefix else []
+    pool = candidates or groups
+    keys = sorted(((k, g) for g in pool for k in g.get("tunnisteet", [])), key=lambda kv: -len(kv[0]))
+    for key, g in keys:
+        if contains(head, key):
+            return g["nimi"]
+    for g in candidates:
+        if not g.get("tunnisteet"):
+            return g["nimi"]
+    if candidates:
+        return candidates[0]["nimi"]
+    return prefix or "Muu"
 
 
 # ------------------------------------------------------- muunnos
@@ -173,17 +199,20 @@ def to_records(events, groups):
             end_day, end = parse_time(*ev["DTEND"])
             if end_day != day:
                 end = None
+        summary = unescape(ev.get("SUMMARY", ("", {}))[0])
+        desc = unescape(ev.get("DESCRIPTION", ("", {}))[0])
+        prefix, name = split_summary(summary)
         location = clean(unescape(ev.get("LOCATION", ("", {}))[0])).replace("\n", ", ")
         records.append({
             "d": day.isoformat(),
             "s": start or "",
             "e": end or "",
-            "g": detect_group(ev, groups),
-            "t": detect_type(ev),
-            "n": clean(unescape(ev.get("SUMMARY", ("", {}))[0])).replace("\n", " "),
+            "g": detect_group(prefix, name, desc, groups),
+            "t": detect_type(unescape(ev.get("CATEGORIES", ("", {}))[0]) + " " + name),
+            "n": re.sub(r"\s{2,}", " ", clean(name).replace("\n", " ")) or summary,
             "p": location.split(",")[0].strip(),
             "a": location,
-            "i": clean(unescape(ev.get("DESCRIPTION", ("", {}))[0]))[:400],
+            "i": clean(desc)[:1000],
             "u": safe_url(unescape(ev.get("URL", ("", {}))[0])),
             "x": status == "CANCELLED",
         })

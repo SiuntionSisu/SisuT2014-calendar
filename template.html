@@ -113,11 +113,6 @@ function onColor(hex) {
 function colorVars(g) { const c = DATA.colors[g] || "#888"; return `--c:${c};--on:${onColor(c)}`; }
 function fiDate(iso) { const [y, m, d] = iso.split("-").map(Number); return `${d}.${m}.${y}`; }
 function weekday(iso) { return new Date(iso + "T12:00:00").getDay(); }
-// "T2014: Talvisarja" -> "Talvisarja", koska ryhmä näkyy jo omassa sarakkeessaan.
-function shortName(e) {
-  const n = e.n.replace(new RegExp("^\\s*" + e.g.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/[–-]/g, "[–-]") + "\\s*[:\\-–]\\s*", "i"), "");
-  return n || e.n;
-}
 function esc(s) { return String(s).replace(/[&<>"']/g, ch => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch])); }
 
 const groups = Object.keys(DATA.colors).filter(g => DATA.events.some(e => e.g === g))
@@ -195,7 +190,7 @@ function render() {
           <span class="bar" aria-hidden="true"></span>
           <span class="time">${e.s ? esc(e.s) + (e.e ? "–" + esc(e.e) : "") : "koko päivä"}</span>
           <span class="grp">${esc(e.g)}</span>
-          <span class="what"><span class="t">${esc(e.t)}</span>${e.x ? "<strong>PERUTTU</strong> " : ""}<span class="n">${esc(shortName(e))}</span>${e.p ? ` <span class="p">· ${esc(e.p)}</span>` : ""}
+          <span class="what"><span class="t">${esc(e.t)}</span>${e.x ? "<strong>PERUTTU</strong> " : ""}<span class="n">${esc(e.n)}</span>${e.p ? ` <span class="p">· ${esc(e.p)}</span>` : ""}
           ${info.length ? `<details><summary>lisätiedot</summary><p>${info.join("<br>")}</p></details>` : ""}</span>
         </div>`;
       }).join("")}
