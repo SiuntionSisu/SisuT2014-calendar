@@ -1,0 +1,42 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:esimerkki
+X-WR-TIMEZONE:Europe/Helsinki
+X-WR-CALNAME:Esimerkkiseura - pelikalenteri
+BEGIN:VEVENT
+UID:ex-1
+DTSTART;TZID=Europe/Helsinki:20271219T100000
+DTEND;TZID=Europe/Helsinki:20271219T120000
+SUMMARY:T2014: Talviliiga\, 2 peliä
+LOCATION:Esimerkkiareena\, Esimerkkitie 1\, Nummela
+DESCRIPTION:Paikalla 9:15.\nYhteyshenkilö Matti Esimerkki 040 123 4567\nT
+ ulokset: https://tulospalvelu.example.fi/ottelu/1\nkysy: testi@example.com
+CATEGORIES:Ottelu
+END:VEVENT
+BEGIN:VEVENT
+UID:ex-2
+DTSTART:20271219T163000Z
+DTEND:20271219T183000Z
+SUMMARY:2014 valkoinen - Harjoitusottelu vs FC Esimerkki
+LOCATION:Esimerkkihalli
+DESCRIPTION:Ryhmä: 2014 valkoinen\nPeliaika 2x25 min\nOsallistujat: Liisa\, Maija
+END:VEVENT
+BEGIN:VEVENT
+UID:ex-3
+DTSTART;VALUE=DATE:20271220
+DTEND;VALUE=DATE:20271221
+SUMMARY:Esimerkki Cup
+LOCATION:Kenttä 3\, Esimerkkilä
+DESCRIPTION:Ryhmä: 2016 sininen
+URL:https://siuntionsisu.myclub.fi/events/1?token=abc
+END:VEVENT
+BEGIN:VEVENT
+UID:ex-4
+DTSTART;TZID=Europe/Helsinki:20271222T180000
+DTEND;TZID=Europe/Helsinki:20271222T191500
+SUMMARY:2020 Pallokoulu peli
+LOCATION:Palloiluhalli
+STATUS:CANCELLED
+DESCRIPTION:Ryhmä: Uusi ryhmä 2020
+END:VEVENT
+END:VCALENDAR
