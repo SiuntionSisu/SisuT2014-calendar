@@ -41,6 +41,19 @@ class BuildTest(unittest.TestCase):
         self.assertEqual(self.recs[1]["n"], "2014 Valkoinen harkkapeli vs FC Esimerkki")
         self.assertTrue(self.recs[0]["n"].startswith("T13 Esimerkkiliiga:"))
 
+    def test_arrival_and_game_time(self):
+        self.assertEqual((self.recs[0]["s"], self.recs[0]["k"]), ("09:45", "10:30"))
+        self.assertEqual((self.recs[1]["s"], self.recs[1]["k"]), ("18:30", ""))
+        self.assertEqual(build.arrival_and_game("Peli alkaa klo 12.00\n2x30min", "11:20"), ("11:20", "12:00"))
+        self.assertEqual(build.arrival_and_game("Paikalla klo 13.15\neka peli 13:45\nvika peli 15:15", "10:45"),
+                         ("13:15", "13:45"))
+        self.assertEqual(build.arrival_and_game("Turnaus 8:00-18:00", "08:00"), ("08:00", ""))
+        self.assertEqual(build.arrival_and_game("2x25 min 20.12.2026", "10:00"), ("10:00", ""))
+
+    def test_futsal_is_own_group(self):
+        self.assertEqual(build.detect_group("2016-2017 EP kutsutut", "P11 Futsal piirisarja", "", GROUPS), "Futsal")
+        self.assertEqual(build.detect_group("2016-2017", "Futsal P11 piirisarja", "", GROUPS), "Futsal")
+
     def test_place(self):
         self.assertEqual(self.recs[0]["p"], "Esimerkkiareena")
         self.assertEqual(self.recs[0]["a"], "Esimerkkiareena, Esimerkkitie 1, 03100 Nummela")

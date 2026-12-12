@@ -114,6 +114,43 @@ def safe_url(value):
     return value
 
 
+# ------------------------------------------------------- paikalla ja peliaika
+
+# Kellonaika "9:45", "09:45" tai "klo 9.45" (pisteellinen vain klo-sanan jälkeen,
+# jottei päivämäärä 20.12. tulkitu kellonajaksi).
+TIME = re.compile(r"(?<![\d:./])(?:([01]?\d|2[0-3]):([0-5]\d)|klo\s*([01]?\d|2[0-3])\.([0-5]\d))(?![\d])", re.I)
+
+
+def times_in(line):
+    line = URL.sub("", line)
+    return [f"{int(m.group(1) or m.group(3)):02d}:{m.group(2) or m.group(4)}" for m in TIME.finditer(line)]
+
+
+def arrival_and_game(desc, start):
+    """Palauttaa (paikallaoloaika, ensimmäisen pelin alku) kuvauksesta.
+
+    myClubissa tapahtuman alkuaika on yleensä paikallaoloaika. Paikallaoloaika
+    otetaan "Paikalla"-riviltä, muuten tapahtuman alusta. Pelin alku on
+    kuvauksen ensimmäinen muu kellonaika, jos se on paikallaoloajan jälkeen.
+    """
+    arrival, game = start, ""
+    lines = (desc or "").split("\n")
+    for line in lines:
+        if re.search(r"paikalla|kokoontuminen", line, re.I) and times_in(line):
+            arrival = times_in(line)[0]
+            break
+    for line in lines:
+        if re.search(r"paikalla|kokoontuminen|vika peli|viimeinen peli", line, re.I):
+            continue
+        found = times_in(line)
+        if found:
+            # Rivin ensimmäinen aika ratkaisee: "Turnaus 8:00-18:00" ei anna peliajaksi 18:00.
+            if not arrival or found[0] > arrival:
+                game = found[0]
+            break
+    return arrival, game
+
+
 # ------------------------------------------------------- ryhmä ja tyyppi
 
 TYPE_RULES = [
@@ -169,11 +206,17 @@ def detect_group(prefix, name, desc, groups):
                 return g["nimi"]
         return explicit
 
+    # Ryhmät, joilla "aina": true (esim. Futsal), voittavat myClub-ryhmän.
+    for g in groups:
+        if g.get("aina") and any(contains(name, k) for k in g.get("tunnisteet", [])):
+            return g["nimi"]
+
     head = name.split(":", 1)[0]  # "T13(BK-46)" ennen sarjan nimeä, ei vastustajia
     candidates = [g for g in groups if any(norm(m) == norm(prefix) for m in g.get("myclub", []))] \
         if prefix else []
     pool = candidates or groups
-    keys = sorted(((k, g) for g in pool for k in g.get("tunnisteet", [])), key=lambda kv: -len(kv[0]))
+    keys = sorted(((k, g) for g in pool if not g.get("aina") for k in g.get("tunnisteet", [])),
+                  key=lambda kv: -len(kv[0]))
     for key, g in keys:
         if contains(head, key):
             return g["nimi"]
@@ -203,9 +246,11 @@ def to_records(events, groups):
         desc = unescape(ev.get("DESCRIPTION", ("", {}))[0])
         prefix, name = split_summary(summary)
         location = clean(unescape(ev.get("LOCATION", ("", {}))[0])).replace("\n", ", ")
+        arrival, game = arrival_and_game(desc, start) if start else ("", "")
         records.append({
             "d": day.isoformat(),
-            "s": start or "",
+            "s": arrival or "",
+            "k": game,
             "e": end or "",
             "g": detect_group(prefix, name, desc, groups),
             "t": detect_type(unescape(ev.get("CATEGORIES", ("", {}))[0]) + " " + name),

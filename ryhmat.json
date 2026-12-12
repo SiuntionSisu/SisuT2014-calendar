@@ -3,7 +3,7 @@
     "Ryhmät, joilla pelikalenteri näyttää tapahtumat, ja niiden värit.",
     "myClubin otsikko on muotoa '<myClub-ryhmä>: <tapahtuman nimi>', esim. '2014-2015: 2014 valkoinen Playmaker talviliiga'.",
     "myclub = myClub-ryhmät, joihin ryhmä kuuluu. tunnisteet = sanat, joista ryhmä tunnistetaan tapahtuman nimen alusta (ennen seuraavaa kaksoispistettä).",
-    "Ryhmä, jolla ei ole tunnisteita, on myClub-ryhmän oletus. Ryhmä, jota ei ole listassa, näytetään myClub-ryhmän nimellä ja saa värin automaattisesti."
+    "Ryhmä, jolla on \"aina\": true (Futsal), valitaan aina, kun sen tunniste on tapahtuman nimessä, myClub-ryhmästä riippumatta. Ryhmä, jolla ei ole tunnisteita, on myClub-ryhmän oletus. Ryhmä, jota ei ole listassa, näytetään myClub-ryhmän nimellä ja saa värin automaattisesti."
   ],
   "ryhmat": [
     {"nimi": "2008–2011", "vari": "#546E7A", "myclub": ["P2008-2011", "2008-2011"], "tunnisteet": []},
@@ -26,6 +26,8 @@
     {"nimi": "2018–2019", "vari": "#FF7043", "myclub": ["Jalkapallokoulu"], "tunnisteet": ["2018-2019", "2018-2020"]},
     {"nimi": "2019–2021", "vari": "#7CB342", "myclub": ["Jalkapallokoulu"], "tunnisteet": ["2019-2021"]},
     {"nimi": "Pallokoulu", "vari": "#C0CA33", "myclub": ["Jalkapallokoulu"], "tunnisteet": []},
+
+    {"nimi": "Futsal", "vari": "#00ACC1", "aina": true, "myclub": [], "tunnisteet": ["Futsal"]},
 
     {"nimi": "Tytöt", "vari": "#C2185B", "myclub": ["Tytöt"], "tunnisteet": []}
   ]
